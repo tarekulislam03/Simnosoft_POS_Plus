@@ -4,6 +4,7 @@ import type {
   BackupFileInfo,
   CustomerDetailReport,
   CustomerSummary,
+  LicenseStatus,
   PaymentMode,
   ProductRow,
   SaleDetail,
@@ -144,4 +145,9 @@ export const api = {
 
   deleteCustomerLedgerEntry: (entryId: string) =>
     invoke<void>("delete_customer_ledger_entry", { entryId }),
+
+  getLicenseStatus: () => invoke<LicenseStatus>("get_license_status"),
+
+  activateLicense: (key: string) =>
+    invoke<LicenseStatus>("activate_license", { key }),
 };

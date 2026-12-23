@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { ConfirmProvider, useConfirm } from "./components/ConfirmDialog";
 import { CustomerScreen } from "./components/CustomerScreen";
+import { LicenseActivationScreen } from "./components/LicenseActivationScreen";
 import { NewBillScreen } from "./components/NewBillScreen";
 import { SalesScreen } from "./components/SalesScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -14,7 +15,12 @@ import {
   UpdateModal,
   type UpdateDownloadState,
 } from "./components/UpdateModal";
-import type { CustomerSummary, ScreenKey, ShopSettings } from "./types";
+import type {
+  CustomerSummary,
+  LicenseStatus,
+  ScreenKey,
+  ShopSettings,
+} from "./types";
 import {
   clearStaleHeldBills,
   getStaleHeldBills,
@@ -31,14 +37,26 @@ function formatClock(date: Date): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${min}:${sec}`;
 }
 
-const NAV_ITEMS: { key: ScreenKey; label: string; desc: string }[] = [
-  { key: "bill", label: "Billing & POS", desc: "POS & Invoices" },
-  { key: "stock", label: "Inventory & Stock", desc: "Products & Stock" },
-  { key: "sales", label: "Sales & Bills", desc: "Bills & History" },
-  { key: "customers", label: "Customers & Udhar", desc: "Udhar & Khata" },
-  { key: "staff", label: "Staff & Salary", desc: "Salary & Advances" },
-  { key: "settings", label: "Settings & Backup", desc: "Shop & Backups" },
+const NAV_ITEMS: {
+  key: ScreenKey;
+  feature: string;
+  label: string;
+  desc: string;
+}[] = [
+  { key: "bill", feature: "billing", label: "Billing & POS", desc: "POS & Invoices" },
+  { key: "stock", feature: "inventory", label: "Inventory & Stock", desc: "Products & Stock" },
+  { key: "sales", feature: "sales", label: "Sales & Bills", desc: "Bills & History" },
+  { key: "customers", feature: "customers", label: "Customers & Udhar", desc: "Udhar & Khata" },
+  { key: "staff", feature: "staff", label: "Staff & Salary", desc: "Salary & Advances" },
+  { key: "settings", feature: "settings", label: "Settings & Backup", desc: "Shop & Backups" },
 ];
+
+function hasLicenseFeature(features: string[], required: string): boolean {
+  if (features.some((f) => f.toLowerCase() === "all" || f === "*")) {
+    return true;
+  }
+  return features.some((f) => f.trim().toLowerCase() === required.toLowerCase());
+}
 
 export function App() {
   return (
@@ -50,6 +68,9 @@ export function App() {
 
 function AppShell() {
   const confirm = useConfirm();
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
+  const [licenseLoading, setLicenseLoading] = useState(true);
+  const [showRenewModal, setShowRenewModal] = useState(false);
   const [screen, setScreen] = useState<ScreenKey>("bill");
   const [settings, setSettings] = useState<ShopSettings | null>(null);
   const [clock, setClock] = useState(() => formatClock(new Date()));
@@ -194,10 +215,32 @@ function AppShell() {
 
   useEffect(() => {
     api
+      .getLicenseStatus()
+      .then(setLicenseStatus)
+      .catch((err) => {
+        setLicenseStatus({
+          status: "unactivated",
+          machine_id: "UNAVAILABLE",
+          shop: null,
+          features: [],
+          expires: null,
+          last_opened_date: null,
+          error: String(err),
+        });
+      })
+      .finally(() => setLicenseLoading(false));
+  }, []);
+
+  const isAppUnlocked =
+    licenseStatus?.status === "active" || licenseStatus?.status === "expired";
+
+  useEffect(() => {
+    if (!isAppUnlocked) return;
+    api
       .getSettings()
       .then(setSettings)
       .catch(() => {});
-  }, []);
+  }, [isAppUnlocked]);
 
   useEffect(() => {
     function onGlobalKey(e: KeyboardEvent) {
@@ -251,7 +294,47 @@ function AppShell() {
     return () => window.removeEventListener("keydown", onGlobalKey);
   }, [screen]);
 
-  const activeNav = NAV_ITEMS.find((n) => n.key === screen) ?? NAV_ITEMS[0];
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    licenseStatus ? hasLicenseFeature(licenseStatus.features, item.feature) : false
+  );
+
+  useEffect(() => {
+    if (
+      isAppUnlocked &&
+      visibleNavItems.length > 0 &&
+      !visibleNavItems.some((item) => item.key === screen)
+    ) {
+      setScreen(visibleNavItems[0].key);
+    }
+  }, [isAppUnlocked, visibleNavItems, screen]);
+
+  const activeNav =
+    visibleNavItems.find((n) => n.key === screen) ??
+    visibleNavItems[0] ??
+    NAV_ITEMS[0];
+
+  if (licenseLoading || !licenseStatus) {
+    return (
+      <div className="activation-shell">
+        <div className="aero-modal narrow" style={{ padding: "24px", textAlign: "center" }}>
+          Verifying offline license...
+        </div>
+      </div>
+    );
+  }
+
+  if (
+    licenseStatus.status === "unactivated" ||
+    licenseStatus.status === "invalid" ||
+    licenseStatus.status === "clock_tampered"
+  ) {
+    return (
+      <LicenseActivationScreen
+        license={licenseStatus}
+        onActivated={(next) => setLicenseStatus(next)}
+      />
+    );
+  }
 
   return (
       <div className="app-shell">
@@ -265,13 +348,15 @@ function AppShell() {
                   Plus<sup className="brand-plus-sup">+</sup>
                 </span>
               </div>
-              <div className="brand-sub">Store POS &amp; Khata</div>
+              <div className="brand-sub">
+                {licenseStatus.shop || "Store POS & Khata"}
+              </div>
             </div>
           </div>
 
           <div className="sidebar-header">Menu</div>
           <nav className="sidebar-nav" aria-label="Screens">
-            {NAV_ITEMS.map((item) => (
+            {visibleNavItems.map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -319,12 +404,30 @@ function AppShell() {
           </header>
 
           <main className="main-area">
+            {licenseStatus.status === "expired" && (
+              <div className="license-expired-bar no-print">
+                <span>
+                  <strong>License Expired</strong>
+                  {licenseStatus.expires ? ` (${licenseStatus.expires})` : ""} —
+                  New bills and edits are blocked. Viewing and exporting data
+                  remain available.
+                </span>
+                <button
+                  type="button"
+                  className="aero-btn sm primary"
+                  onClick={() => setShowRenewModal(true)}
+                >
+                  Enter New Key
+                </button>
+              </div>
+            )}
             {screen === "bill" && (
               <NewBillScreen
                 settings={settings}
                 onStatus={setStatusMsg}
                 initialCustomer={billCustomer}
                 onClearInitialCustomer={() => setBillCustomer(null)}
+                isExpired={licenseStatus.status === "expired"}
               />
             )}
             {screen === "stock" && <StockScreen onStatus={setStatusMsg} />}
@@ -350,11 +453,24 @@ function AppShell() {
                 checkingUpdate={checkingUpdate}
                 updateNote={updateNote}
                 onCheckUpdates={() => handleCheckUpdates(false)}
+                licenseStatus={licenseStatus}
+                onOpenLicenseModal={() => setShowRenewModal(true)}
               />
             )}
           </main>
         </div>
       </div>
+
+      {showRenewModal && (
+        <LicenseActivationScreen
+          license={licenseStatus}
+          onActivated={(next) => {
+            setLicenseStatus(next);
+            setShowRenewModal(false);
+          }}
+          onClose={() => setShowRenewModal(false)}
+        />
+      )}
 
       {availableUpdate && (
         <UpdateModal

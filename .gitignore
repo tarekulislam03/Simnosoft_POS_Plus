@@ -1,0 +1,6 @@
+# Ignore license private keys & local secrets
+keys/
+*.pem
+*.key
+.env
+.env.*

@@ -22,6 +22,7 @@ interface NewBillScreenProps {
   onStatus: (msg: string) => void;
   initialCustomer?: CustomerSummary | null;
   onClearInitialCustomer?: () => void;
+  isExpired?: boolean;
 }
 
 export function NewBillScreen({
@@ -29,6 +30,7 @@ export function NewBillScreen({
   onStatus,
   initialCustomer,
   onClearInitialCustomer,
+  isExpired = false,
 }: NewBillScreenProps) {
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
@@ -330,6 +332,12 @@ export function NewBillScreen({
 
   async function handleSaveAndPrint() {
     setError(null);
+    if (isExpired) {
+      setError(
+        "License expired. New bills are blocked; viewing and exporting data remain available."
+      );
+      return;
+    }
     if (cart.length === 0) {
       setError("Add at least one item to save a bill.");
       return;
@@ -912,10 +920,14 @@ export function NewBillScreen({
               type="button"
               className="aero-btn primary lg"
               style={{ width: "100%" }}
-              disabled={saving || cart.length === 0}
+              disabled={isExpired || saving || cart.length === 0}
               onClick={handleSaveAndPrint}
             >
-              {saving ? "Saving..." : "Save & Print Bill"}
+              {isExpired
+                ? "License Expired (New Bills Blocked)"
+                : saving
+                  ? "Saving..."
+                  : "Save & Print Bill"}
             </button>
           </div>
         </div>

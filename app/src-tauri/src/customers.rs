@@ -1,4 +1,5 @@
 use crate::db::AppDb;
+use crate::license::LicenseManager;
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 use tauri::State;
@@ -365,8 +366,12 @@ pub async fn delete_customer_ledger_entry_impl(
 #[tauri::command]
 pub async fn list_customers(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     search: Option<String>,
 ) -> Result<Vec<CustomerSummary>, String> {
+    license
+        .require_any_view_or_export(&["customers", "billing"])
+        .await?;
     let pool = db.pool().await;
     list_customers_impl(&pool, search).await
 }
@@ -374,14 +379,21 @@ pub async fn list_customers(
 #[tauri::command]
 pub async fn save_customer(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: SaveCustomerInput,
 ) -> Result<String, String> {
+    license.require_active("customers").await?;
     let pool = db.pool().await;
     save_customer_impl(&pool, input).await
 }
 
 #[tauri::command]
-pub async fn delete_customer(db: State<'_, AppDb>, customer_id: String) -> Result<(), String> {
+pub async fn delete_customer(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    customer_id: String,
+) -> Result<(), String> {
+    license.require_active("customers").await?;
     let pool = db.pool().await;
     delete_customer_impl(&pool, &customer_id).await
 }
@@ -389,8 +401,12 @@ pub async fn delete_customer(db: State<'_, AppDb>, customer_id: String) -> Resul
 #[tauri::command]
 pub async fn get_customer_detail(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     customer_id: String,
 ) -> Result<CustomerDetailReport, String> {
+    license
+        .require_any_view_or_export(&["customers", "billing"])
+        .await?;
     let pool = db.pool().await;
     get_customer_detail_impl(&pool, &customer_id).await
 }
@@ -398,8 +414,10 @@ pub async fn get_customer_detail(
 #[tauri::command]
 pub async fn add_customer_ledger_entry(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: AddCustomerLedgerInput,
 ) -> Result<String, String> {
+    license.require_active("customers").await?;
     let pool = db.pool().await;
     add_customer_ledger_entry_impl(&pool, input).await
 }
@@ -407,8 +425,10 @@ pub async fn add_customer_ledger_entry(
 #[tauri::command]
 pub async fn delete_customer_ledger_entry(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     entry_id: String,
 ) -> Result<(), String> {
+    license.require_active("customers").await?;
     let pool = db.pool().await;
     delete_customer_ledger_entry_impl(&pool, &entry_id).await
 }

@@ -1,5 +1,6 @@
 mod customers;
 mod db;
+mod license;
 mod pdf_invoice;
 mod pos;
 mod staff;
@@ -16,7 +17,10 @@ pub fn run() {
             let handle = app.handle().clone();
             let app_db = tauri::async_runtime::block_on(db::init_app_db(&handle))
                 .expect("failed to initialize SQLite database");
+            let license_mgr = license::LicenseManager::init(&handle)
+                .expect("failed to initialize license manager");
             app.manage(app_db);
+            app.manage(license_mgr);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -46,6 +50,8 @@ pub fn run() {
             customers::get_customer_detail,
             customers::add_customer_ledger_entry,
             customers::delete_customer_ledger_entry,
+            license::get_license_status,
+            license::activate_license,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

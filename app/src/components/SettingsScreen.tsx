@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { BackupFileInfo, ShopSettings } from "../types";
+import type { BackupFileInfo, LicenseStatus, ShopSettings } from "../types";
 import { useConfirm } from "./ConfirmDialog";
 
 interface SettingsScreenProps {
@@ -11,6 +11,8 @@ interface SettingsScreenProps {
   checkingUpdate: boolean;
   updateNote: string | null;
   onCheckUpdates: () => void;
+  licenseStatus: LicenseStatus;
+  onOpenLicenseModal: () => void;
 }
 
 export function SettingsScreen({
@@ -21,6 +23,8 @@ export function SettingsScreen({
   checkingUpdate,
   updateNote,
   onCheckUpdates,
+  licenseStatus,
+  onOpenLicenseModal,
 }: SettingsScreenProps) {
   const confirm = useConfirm();
   const [shopName, setShopName] = useState(settings?.shop_name || "");
@@ -241,6 +245,44 @@ export function SettingsScreen({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="aero-box">
+        <div className="box-header">
+          <span>License &amp; Activation</span>
+          <button
+            type="button"
+            className="aero-btn sm"
+            onClick={onOpenLicenseModal}
+          >
+            Update Key
+          </button>
+        </div>
+        <div className="box-pad">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", fontSize: "13px" }}>
+            <span>
+              Status:{" "}
+              <strong
+                className={
+                  licenseStatus.status === "active"
+                    ? "staff-payable-positive"
+                    : "staff-payable-negative"
+                }
+              >
+                {licenseStatus.status.toUpperCase()}
+              </strong>
+            </span>
+            <span>
+              Shop: <strong>{licenseStatus.shop || "—"}</strong>
+            </span>
+            <span>
+              Expires: <strong>{licenseStatus.expires || "—"}</strong>
+            </span>
+            <span>
+              Machine ID: <code>{licenseStatus.machine_id}</code>
+            </span>
           </div>
         </div>
       </div>

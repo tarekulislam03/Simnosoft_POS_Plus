@@ -1,5 +1,15 @@
 export type ScreenKey = "bill" | "stock" | "sales" | "customers" | "staff" | "settings";
 
+export interface LicenseStatus {
+  status: "active" | "expired" | "unactivated" | "invalid" | "clock_tampered";
+  machine_id: string;
+  shop: string | null;
+  features: string[];
+  expires: string | null;
+  last_opened_date: string | null;
+  error: string | null;
+}
+
 export type PaymentMode = "cash" | "upi" | "card" | "credit";
 
 export interface ShopSettings {

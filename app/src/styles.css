@@ -1159,6 +1159,41 @@ body,
   transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* License Activation & Expiry */
+.activation-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+}
+
+.activation-card {
+  width: 520px;
+  max-width: 100%;
+}
+
+.license-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  resize: vertical;
+}
+
+.license-expired-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #991b1b;
+  font-size: 13px;
+}
+
 .aero-modal {
   width: 720px;
   max-width: 100%;

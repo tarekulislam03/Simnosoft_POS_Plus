@@ -1,4 +1,5 @@
 use crate::db::{init_pool_at_path, AppDb};
+use crate::license::LicenseManager;
 use crate::pdf_invoice::generate_tally_invoice_pdf;
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -1010,8 +1011,12 @@ pub async fn cancel_sale_impl(pool: &SqlitePool, sale_id: &str) -> Result<SaleDe
 #[tauri::command]
 pub async fn list_products(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     search: Option<String>,
 ) -> Result<Vec<ProductRow>, String> {
+    license
+        .require_any_view_or_export(&["inventory", "billing"])
+        .await?;
     let pool = db.pool().await;
     list_products_impl(&pool, search).await
 }
@@ -1019,14 +1024,21 @@ pub async fn list_products(
 #[tauri::command]
 pub async fn save_product(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: SaveProductInput,
 ) -> Result<String, String> {
+    license.require_active("inventory").await?;
     let pool = db.pool().await;
     save_product_impl(&pool, input).await
 }
 
 #[tauri::command]
-pub async fn add_stock(db: State<'_, AppDb>, input: AddStockInput) -> Result<f64, String> {
+pub async fn add_stock(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    input: AddStockInput,
+) -> Result<f64, String> {
+    license.require_active("inventory").await?;
     let pool = db.pool().await;
     add_stock_impl(&pool, input).await
 }
@@ -1089,7 +1101,12 @@ pub async fn delete_product_impl(pool: &SqlitePool, product_id: &str) -> Result<
 }
 
 #[tauri::command]
-pub async fn delete_product(db: State<'_, AppDb>, product_id: String) -> Result<(), String> {
+pub async fn delete_product(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    product_id: String,
+) -> Result<(), String> {
+    license.require_active("inventory").await?;
     let pool = db.pool().await;
     delete_product_impl(&pool, &product_id).await
 }
@@ -1097,8 +1114,10 @@ pub async fn delete_product(db: State<'_, AppDb>, product_id: String) -> Result<
 #[tauri::command]
 pub async fn create_sale(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: CreateSaleInput,
 ) -> Result<SaleDetail, String> {
+    license.require_active("billing").await?;
     let pool = db.pool().await;
     create_sale_impl(&pool, input).await
 }
@@ -1106,28 +1125,46 @@ pub async fn create_sale(
 #[tauri::command]
 pub async fn list_sales(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     search: Option<String>,
     from_date: Option<String>,
     to_date: Option<String>,
 ) -> Result<SalesListResponse, String> {
+    license.require_view_or_export("sales").await?;
     let pool = db.pool().await;
     list_sales_impl(&pool, search, from_date, to_date).await
 }
 
 #[tauri::command]
-pub async fn get_sale(db: State<'_, AppDb>, sale_id: String) -> Result<SaleDetail, String> {
+pub async fn get_sale(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    sale_id: String,
+) -> Result<SaleDetail, String> {
+    license
+        .require_any_view_or_export(&["sales", "billing"])
+        .await?;
     let pool = db.pool().await;
     get_sale_impl(&pool, &sale_id).await
 }
 
 #[tauri::command]
-pub async fn cancel_sale(db: State<'_, AppDb>, sale_id: String) -> Result<SaleDetail, String> {
+pub async fn cancel_sale(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    sale_id: String,
+) -> Result<SaleDetail, String> {
+    license.require_active("sales").await?;
     let pool = db.pool().await;
     cancel_sale_impl(&pool, &sale_id).await
 }
 
 #[tauri::command]
-pub async fn get_settings(db: State<'_, AppDb>) -> Result<ShopSettings, String> {
+pub async fn get_settings(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+) -> Result<ShopSettings, String> {
+    license.require_activated_any().await?;
     let pool = db.pool().await;
     let row =
         sqlx::query("SELECT shop_name, address, phone, gstin, state_code FROM settings WHERE id = 1")
@@ -1146,8 +1183,10 @@ pub async fn get_settings(db: State<'_, AppDb>) -> Result<ShopSettings, String> 
 #[tauri::command]
 pub async fn update_settings(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: ShopSettings,
 ) -> Result<ShopSettings, String> {
+    license.require_active("settings").await?;
     if input.shop_name.trim().is_empty() {
         return Err("Shop name is required.".to_string());
     }
@@ -1178,7 +1217,11 @@ pub async fn update_settings(
 }
 
 #[tauri::command]
-pub async fn list_backups(db: State<'_, AppDb>) -> Result<Vec<BackupFileInfo>, String> {
+pub async fn list_backups(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+) -> Result<Vec<BackupFileInfo>, String> {
+    license.require_view_or_export("settings").await?;
     let entries = fs::read_dir(&db.backup_dir)
         .map_err(|e| format!("Failed to read backup directory: {e}"))?;
     let mut files = Vec::new();
@@ -1198,7 +1241,11 @@ pub async fn list_backups(db: State<'_, AppDb>) -> Result<Vec<BackupFileInfo>, S
 }
 
 #[tauri::command]
-pub async fn backup_database(db: State<'_, AppDb>) -> Result<BackupFileInfo, String> {
+pub async fn backup_database(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+) -> Result<BackupFileInfo, String> {
+    license.require_view_or_export("settings").await?;
     let pool = db.pool().await;
     let stamp: (String,) =
         sqlx::query_as("SELECT strftime('%Y%m%d-%H%M%S', 'now', 'localtime')")
@@ -1225,7 +1272,12 @@ pub async fn backup_database(db: State<'_, AppDb>) -> Result<BackupFileInfo, Str
 }
 
 #[tauri::command]
-pub async fn restore_database(db: State<'_, AppDb>, backup_path: String) -> Result<(), String> {
+pub async fn restore_database(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    backup_path: String,
+) -> Result<(), String> {
+    license.require_active("settings").await?;
     let src = Path::new(backup_path.trim());
     if !src.exists() {
         return Err("Backup file does not exist.".to_string());
@@ -1267,8 +1319,12 @@ pub async fn restore_database(db: State<'_, AppDb>, backup_path: String) -> Resu
 pub async fn save_invoice_pdf(
     app: AppHandle,
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     sale_id: String,
 ) -> Result<String, String> {
+    license
+        .require_any_view_or_export(&["sales", "billing"])
+        .await?;
     let pool = db.pool().await;
     let sale = get_sale_impl(&pool, &sale_id).await?;
     let row =

@@ -1,4 +1,5 @@
 use crate::db::AppDb;
+use crate::license::LicenseManager;
 use serde::{Deserialize, Serialize};
 use sqlx::{Row, SqlitePool};
 use tauri::State;
@@ -364,9 +365,11 @@ pub async fn delete_staff_withdrawal_impl(
 #[tauri::command]
 pub async fn list_staff_monthly(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     month: String,
     search: Option<String>,
 ) -> Result<Vec<StaffMonthlySummary>, String> {
+    license.require_view_or_export("staff").await?;
     let pool = db.pool().await;
     list_staff_monthly_impl(&pool, &month, search).await
 }
@@ -374,14 +377,21 @@ pub async fn list_staff_monthly(
 #[tauri::command]
 pub async fn save_staff(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: SaveStaffInput,
 ) -> Result<String, String> {
+    license.require_active("staff").await?;
     let pool = db.pool().await;
     save_staff_impl(&pool, input).await
 }
 
 #[tauri::command]
-pub async fn delete_staff(db: State<'_, AppDb>, staff_id: String) -> Result<(), String> {
+pub async fn delete_staff(
+    db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
+    staff_id: String,
+) -> Result<(), String> {
+    license.require_active("staff").await?;
     let pool = db.pool().await;
     delete_staff_impl(&pool, &staff_id).await
 }
@@ -389,9 +399,11 @@ pub async fn delete_staff(db: State<'_, AppDb>, staff_id: String) -> Result<(), 
 #[tauri::command]
 pub async fn get_staff_report(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     staff_id: String,
     month: String,
 ) -> Result<StaffIndividualReport, String> {
+    license.require_view_or_export("staff").await?;
     let pool = db.pool().await;
     get_staff_report_impl(&pool, &staff_id, &month).await
 }
@@ -399,8 +411,10 @@ pub async fn get_staff_report(
 #[tauri::command]
 pub async fn add_staff_withdrawal(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     input: AddWithdrawalInput,
 ) -> Result<String, String> {
+    license.require_active("staff").await?;
     let pool = db.pool().await;
     add_staff_withdrawal_impl(&pool, input).await
 }
@@ -408,8 +422,10 @@ pub async fn add_staff_withdrawal(
 #[tauri::command]
 pub async fn delete_staff_withdrawal(
     db: State<'_, AppDb>,
+    license: State<'_, LicenseManager>,
     withdrawal_id: String,
 ) -> Result<(), String> {
+    license.require_active("staff").await?;
     let pool = db.pool().await;
     delete_staff_withdrawal_impl(&pool, &withdrawal_id).await
 }

@@ -1,0 +1,114 @@
+name: Release App (Windows & Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without v prefix, e.g. 0.1.0)"
+        required: false
+        default: "0.1.0"
+      release_title:
+        description: "Release title"
+        required: false
+        default: "Simnosoft POS Plus Release"
+
+jobs:
+  build-and-release:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: --target x86_64-pc-windows-msvc
+          - platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci --ignore-scripts
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            curl \
+            wget \
+            file
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Prepare signing key, release notes & extra args
+        shell: bash
+        env:
+          RAW_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_TITLE: ${{ github.event.inputs.release_title }}
+        run: |
+          CLEAN_KEY=$(printf '%s' "$RAW_SIGNING_KEY" | tr -d '\r\n ')
+          if [ -n "$CLEAN_KEY" ]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY=$CLEAN_KEY" >> "$GITHUB_ENV"
+            echo "UPDATER_CONFIG_ARG=--config {\"bundle\":{\"createUpdaterArtifacts\":true}}" >> "$GITHUB_ENV"
+          else
+            echo "UPDATER_CONFIG_ARG=" >> "$GITHUB_ENV"
+          fi
+
+          if [ -f RELEASE_NOTES.md ]; then
+            {
+              echo "RELEASE_NOTES<<EOF_NOTES"
+              cat RELEASE_NOTES.md
+              echo ""
+              echo "EOF_NOTES"
+            } >> "$GITHUB_ENV"
+          else
+            TITLE="${INPUT_TITLE:-Simnosoft POS Plus Release}"
+            if [ -n "$INPUT_VERSION" ]; then
+              echo "RELEASE_NOTES=${TITLE} v${INPUT_VERSION}" >> "$GITHUB_ENV"
+            else
+              echo "RELEASE_NOTES=${TITLE} ${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Build and publish Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: app
+          tagName: v__VERSION__
+          releaseName: Simnosoft POS Plus v__VERSION__
+          releaseBody: ${{ env.RELEASE_NOTES }}
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }} ${{ env.UPDATER_CONFIG_ARG }}

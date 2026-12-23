@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Simnosoft POS Plus",
+  "version": "0.1.0",
+  "identifier": "com.rofik.paint.store.app",
+  "build": {
+    "beforeDevCommand": "npm run dev:web",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build:web",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Simnosoft POS Plus",
+        "width": 1024,
+        "height": 680
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyODhBODlGRDkzRjVCODgKUldTSVd6L1puNmlJQXBBWEJOMTJpSnhKK3VjV3MrSElHZElaWUI3R3lkeXFScUdNTVo1YUhhRWMK",
+      "endpoints": [
+        "https://github.com/tarekulislam03/Simnosoft_POS_Plus/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

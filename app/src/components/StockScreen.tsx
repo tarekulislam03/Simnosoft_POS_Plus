@@ -541,7 +541,7 @@ export function StockScreen({ onStatus }: StockScreenProps) {
                     <span>Quantity to Add *</span>
                     <input
                       type="number"
-                      step="1"
+                      step="any"
                       min="0.1"
                       className="aero-input"
                       value={addQty}

@@ -1673,6 +1673,8 @@ body,
   html,
   #root,
   .app-shell,
+  .workspace-body,
+  .content-column,
   .main-area {
     height: auto !important;
     width: auto !important;
@@ -1681,15 +1683,23 @@ body,
     padding: 0 !important;
     margin: 0 !important;
   }
-  .modal-backdrop {
+  body:has(.invoice-print-backdrop) > :not(.invoice-print-backdrop) {
+    display: none !important;
+  }
+  .modal-backdrop.invoice-print-backdrop {
     position: static !important;
+    display: block !important;
     background: transparent !important;
     padding: 0 !important;
   }
   .aero-modal.print-modal {
+    display: block !important;
     width: 100% !important;
+    max-width: none !important;
     max-height: none !important;
+    overflow: visible !important;
     border: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
   }
@@ -1703,8 +1713,7 @@ body,
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
-  }
-  .app-shell > main > :not(.modal-backdrop) {
-    display: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

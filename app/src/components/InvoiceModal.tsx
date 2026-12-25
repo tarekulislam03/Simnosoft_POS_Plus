@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api";
 import {
   buildHsnSummary,
@@ -46,8 +47,8 @@ export function InvoiceModal({ sale, settings, onClose }: InvoiceModalProps) {
     }
   }
 
-  return (
-    <div className="modal-backdrop">
+  return createPortal(
+    <div className="modal-backdrop invoice-print-backdrop">
       <div className="aero-modal print-modal" role="dialog" aria-modal="true">
         <div className="aero-titlebar no-print">
           <span>A4 GST Tax Invoice — {sale.bill_no}</span>
@@ -371,6 +372,7 @@ export function InvoiceModal({ sale, settings, onClose }: InvoiceModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
